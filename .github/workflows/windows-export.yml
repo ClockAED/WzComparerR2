@@ -1,0 +1,41 @@
+name: Build Windows EXE
+
+on:
+  push:
+    branches: [feature/export]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2022
+    env:
+      OUTPUT_DIR: WzComparerR2/bin/Release/net8.0-windows
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          submodules: recursive
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Build application and plugins
+        run: dotnet build WzComparerR2.sln -c Release
+
+      - name: Verify Windows executable
+        shell: pwsh
+        run: |
+          if (!(Test-Path "$env:OUTPUT_DIR/WzComparerR2.exe" -PathType Leaf)) {
+            throw 'WzComparerR2.exe was not generated.'
+          }
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: WzComparerR2-Windows-net8-${{ github.run_number }}
+          path: |
+            ${{ env.OUTPUT_DIR }}/
+            !${{ env.OUTPUT_DIR }}/**/*.pdb
+          if-no-files-found: error
