@@ -53,6 +53,7 @@ namespace WzComparerR2
         }
 
         List<Wz_Structure> openedWz;
+        private string sqlitePath;
         StringLinker stringLinker;
         HistoryList<Node> historyNodeList;
         bool historySelecting;
@@ -832,6 +833,107 @@ namespace WzComparerR2
                 {
                     openImg(dlg.FileName);
                 }
+            }
+        }
+
+        private void btnItemOpenDB_Click(object sender, EventArgs e)
+        {
+            using (var dlg = new OpenFileDialog
+            {
+                Title = "选择 SQLite 数据库",
+                Filter = "所有文件 (*.*)|*.*",
+                AddExtension = false,
+                CheckFileExists = true
+            })
+            {
+                if (dlg.ShowDialog(this) != DialogResult.OK)
+                {
+                    return;
+                }
+
+                try
+                {
+                    SQLite.SQLiteDatabase.Validate(dlg.FileName);
+                    sqlitePath = dlg.FileName;
+                    labelItemStatus.Text = $"已打开 SQLite 数据库：{sqlitePath}";
+                }
+                catch (Exception ex)
+                {
+                    labelItemStatus.Text = "打开 SQLite 数据库失败。";
+                    MessageBoxEx.Show(ex.Message, "打开 SQLite 数据库失败");
+                }
+            }
+        }
+
+        private async void btnExportSQLite_Click(object sender, EventArgs e)
+        {
+            if (!btnExportSQLite.Enabled)
+            {
+                return;
+            }
+
+            string path = sqlitePath;
+            if (path == null)
+            {
+                MessageBoxEx.Show("请先通过 File → Open DB... 打开数据库。", "导出到SQLite");
+                return;
+            }
+
+            Wz_Node root = advTree1.SelectedNode.AsWzNode();
+            if (root == null)
+            {
+                MessageBoxEx.Show("请先在左侧 WZ 树中选择要导出的节点。", "导出到SQLite");
+                return;
+            }
+
+            Task<string> export = null;
+            bool dialogOpen = true;
+            btnExportSQLite.Enabled = false;
+            try
+            {
+                labelItemStatus.Text = $"正在导出 {root.Text} 到 SQLite...";
+                ProgressDialog.Show(this, "正在导出...", "导出到SQLite", true, true, (context, token) =>
+                {
+                    IProgress<long> progress = new Progress<long>(count =>
+                    {
+                        if (dialogOpen)
+                        {
+                            context.Message = $"已处理 {count:N0} 个节点";
+                        }
+                    });
+                    export = Task.Run(() =>
+                    {
+                        var timer = Stopwatch.StartNew();
+                        var result = SQLite.SQLiteDatabase.Export(path, root, token, progress.Report);
+                        string summary = $"SQLite 导出完成：写入 {result.Written:N0}，跳过 {result.Skipped:N0}，耗时 {timer.Elapsed.TotalSeconds:F2} 秒。";
+                        return result.LogPath == null ? summary : summary + $"重复记录日志：{result.LogPath}";
+                    }, token);
+                    return export;
+                });
+                dialogOpen = false;
+
+                // Closing the dialog requests cancellation before the worker releases the WZ tree.
+                if (!export.IsCompleted)
+                {
+                    labelItemStatus.Text = "正在取消 SQLite 导出...";
+                    Enabled = false;
+                }
+                labelItemStatus.Text = await export;
+            }
+            catch (OperationCanceledException)
+            {
+                labelItemStatus.Text = "已取消 SQLite 导出。";
+            }
+            catch (Exception ex)
+            {
+                labelItemStatus.Text = "SQLite 导出失败。";
+                MessageBoxEx.Show(ex.Message, "SQLite 导出失败");
+            }
+            finally
+            {
+                dialogOpen = false;
+                Enabled = true;
+                btnExportSQLite.Enabled = true;
             }
         }
 

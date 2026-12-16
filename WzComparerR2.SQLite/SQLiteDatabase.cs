@@ -1,0 +1,122 @@
+using System;
+using System.Diagnostics;
+using System.IO;
+using System.Threading;
+using Microsoft.Data.Sqlite;
+using WzComparerR2.WzLib;
+
+namespace WzComparerR2.SQLite
+{
+    public sealed class ExportResult
+    {
+        public long Written { get; internal set; }
+        public long Skipped { get; internal set; }
+        public string LogPath { get; internal set; }
+    }
+
+    public static class SQLiteDatabase
+    {
+        private static SqliteConnection CreateConnection(string path)
+        {
+            return new SqliteConnection(new SqliteConnectionStringBuilder
+            {
+                DataSource = Path.GetFullPath(path),
+                Mode = SqliteOpenMode.ReadWrite,
+                Pooling = false,
+                DefaultTimeout = 5
+            }.ToString());
+        }
+
+        public static void Validate(string path)
+        {
+            using var connection = CreateConnection(path);
+            connection.Open();
+            using var command = connection.CreateCommand();
+            // Opening alone does not force SQLite to read the file header.
+            command.CommandText = "SELECT count(*) FROM sqlite_master";
+            command.ExecuteScalar();
+        }
+
+        public static ExportResult Export(string path, Wz_Node root, CancellationToken cancellationToken = default,
+            Action<long> progress = null)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            string name = WzNodeExporter.GetTableName(root);
+            if (string.IsNullOrEmpty(name) || name.IndexOf('\0') >= 0 || name.StartsWith("sqlite_", StringComparison.OrdinalIgnoreCase))
+                throw new ArgumentException($"节点名称不能用作 SQLite 表名：{name}");
+
+            string table = "\"" + name.Replace("\"", "\"\"") + "\"";
+            using var connection = CreateConnection(path);
+            connection.Open();
+            using var transaction = connection.BeginTransaction();
+            using var command = connection.CreateCommand();
+            command.Transaction = transaction;
+            EnsureTable(command, table);
+            command.CommandText = $"INSERT INTO {table} (id, type, value) VALUES ($id, $type, $value) ON CONFLICT(id) DO NOTHING";
+            var id = command.Parameters.Add("$id", SqliteType.Text);
+            var type = command.Parameters.Add("$type", SqliteType.Text);
+            var value = command.Parameters.AddWithValue("$value", DBNull.Value);
+            command.Prepare();
+
+            var result = new ExportResult();
+            var timer = Stopwatch.StartNew();
+            StreamWriter log = null;
+            try
+            {
+                WzNodeExporter.Traverse(root, (nodePath, nodeType, data) =>
+                {
+                    id.Value = nodePath;
+                    type.Value = nodeType;
+                    value.Value = data;
+                    if (command.ExecuteNonQuery() == 0)
+                    {
+                        if (log == null)
+                        {
+                            string folder = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "WzComparerR2", "Logs");
+                            Directory.CreateDirectory(folder);
+                            result.LogPath = Path.Combine(folder, $"SQLite-{DateTime.Now:yyyyMMdd-HHmmss}-{Guid.NewGuid():N}.log");
+                            log = new StreamWriter(result.LogPath);
+                            log.WriteLine($"SQLite: {path}\t表: {name}");
+                        }
+                        log.WriteLine($"{DateTime.Now:O}\t跳过重复 id: {nodePath}");
+                        result.Skipped++;
+                    }
+                    else
+                    {
+                        result.Written++;
+                    }
+                    if (timer.ElapsedMilliseconds >= 150)
+                    {
+                        progress?.Invoke(result.Written + result.Skipped);
+                        timer.Restart();
+                    }
+                }, cancellationToken);
+            }
+            finally
+            {
+                log?.Dispose();
+            }
+            progress?.Invoke(result.Written + result.Skipped);
+            cancellationToken.ThrowIfCancellationRequested();
+            transaction.Commit();
+            return result;
+        }
+
+        private static void EnsureTable(SqliteCommand command, string table)
+        {
+            // BLOB affinity preserves numbers, text and bytes without coercion.
+            command.CommandText = $"CREATE TABLE IF NOT EXISTS {table} (id TEXT PRIMARY KEY, type TEXT NOT NULL, value BLOB)";
+            command.ExecuteNonQuery();
+            command.CommandText = $"PRAGMA table_xinfo({table})";
+            using var reader = command.ExecuteReader();
+            bool Column(string name, string type) => reader.Read()
+                && string.Equals(reader.GetString(1), name, StringComparison.OrdinalIgnoreCase)
+                && string.Equals(reader.GetString(2), type, StringComparison.OrdinalIgnoreCase)
+                && reader.GetInt32(6) == 0;
+
+            // Preparing the targeted ON CONFLICT clause also checks for a unique id key.
+            if (!Column("id", "TEXT") || !Column("type", "TEXT") || !Column("value", "BLOB") || reader.Read())
+                throw new InvalidDataException($"已有表 {table} 的结构不兼容，需要 id TEXT PRIMARY KEY、type TEXT、value BLOB。");
+        }
+    }
+}

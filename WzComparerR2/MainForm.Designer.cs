@@ -89,6 +89,8 @@
             this.buttonItemSoundSave = new DevComponents.DotNetBar.ButtonItem();
             this.sliderItemSoundVol = new DevComponents.DotNetBar.SliderItem();
             this.ribbonPanel1 = new DevComponents.DotNetBar.RibbonPanel();
+            this.ribbonBarSQLite = new DevComponents.DotNetBar.RibbonBar();
+            this.btnExportSQLite = new DevComponents.DotNetBar.ButtonItem();
             this.ribbonBar9 = new DevComponents.DotNetBar.RibbonBar();
             this.buttonItemPatcher = new DevComponents.DotNetBar.ButtonItem();
             this.ribbonBar4 = new DevComponents.DotNetBar.RibbonBar();
@@ -253,6 +255,7 @@
             this.panelDockContainer2 = new DevComponents.DotNetBar.PanelDockContainer();
             this.chkHashPngFileName = new DevComponents.DotNetBar.Controls.CheckBoxX();
             this.btnItemOpenImg = new DevComponents.DotNetBar.ButtonItem();
+            this.btnItemOpenDB = new DevComponents.DotNetBar.ButtonItem();
             this.buttonItemSaveWithOptions = new DevComponents.DotNetBar.ButtonItem();
             this.toolStripMenuItem4 = new System.Windows.Forms.ToolStripSeparator();
             this.tsmi2CopyFullPath = new System.Windows.Forms.ToolStripMenuItem();
@@ -981,6 +984,7 @@
             // ribbonPanel1
             // 
             this.ribbonPanel1.ColorSchemeStyle = DevComponents.DotNetBar.eDotNetBarStyle.StyleManagerControlled;
+            this.ribbonPanel1.Controls.Add(this.ribbonBarSQLite);
             this.ribbonPanel1.Controls.Add(this.ribbonBar9);
             this.ribbonPanel1.Controls.Add(this.ribbonBar4);
             this.ribbonPanel1.Controls.Add(this.ribbonBar1);
@@ -1002,6 +1006,26 @@
             // 
             this.ribbonPanel1.StyleMouseOver.CornerType = DevComponents.DotNetBar.eCornerType.Square;
             this.ribbonPanel1.TabIndex = 1;
+            //
+            // ribbonBarSQLite
+            //
+            this.ribbonBarSQLite.AutoOverflowEnabled = true;
+            this.ribbonBarSQLite.ContainerControlProcessDialogKey = true;
+            this.ribbonBarSQLite.Dock = System.Windows.Forms.DockStyle.Left;
+            this.ribbonBarSQLite.Items.AddRange(new DevComponents.DotNetBar.BaseItem[] {
+            this.btnExportSQLite});
+            this.ribbonBarSQLite.Location = new System.Drawing.Point(402, 0);
+            this.ribbonBarSQLite.Name = "ribbonBarSQLite";
+            this.ribbonBarSQLite.Size = new System.Drawing.Size(110, 91);
+            this.ribbonBarSQLite.Style = DevComponents.DotNetBar.eDotNetBarStyle.StyleManagerControlled;
+            this.ribbonBarSQLite.TabIndex = 3;
+            this.ribbonBarSQLite.Text = "SQLite";
+            //
+            // btnExportSQLite
+            //
+            this.btnExportSQLite.Name = "btnExportSQLite";
+            this.btnExportSQLite.Text = "导出到SQLite";
+            this.btnExportSQLite.Click += new System.EventHandler(this.btnExportSQLite_Click);
             // 
             // ribbonBar9
             // 
@@ -1598,6 +1622,7 @@
             this.itemContainer3.SubItems.AddRange(new DevComponents.DotNetBar.BaseItem[] {
             this.btnItemOpenWz,
             this.btnItemOpenImg,
+            this.btnItemOpenDB,
             this.buttonItemClose,
             this.buttonItemCloseAll});
             // 
@@ -1618,6 +1643,12 @@
             this.btnItemOpenImg.Name = "btnItemOpenImg";
             this.btnItemOpenImg.Text = "Open Img...";
             this.btnItemOpenImg.Click += new System.EventHandler(this.btnItemOpenImg_Click);
+            //
+            // btnItemOpenDB
+            //
+            this.btnItemOpenDB.Name = "btnItemOpenDB";
+            this.btnItemOpenDB.Text = "Open DB...";
+            this.btnItemOpenDB.Click += new System.EventHandler(this.btnItemOpenDB_Click);
             // 
             // buttonItemClose
             // 
@@ -3264,6 +3295,9 @@
         private DevComponents.DotNetBar.Controls.CheckBoxX chkResolvePngLink;
         private DevComponents.DotNetBar.ComboBoxItem cmbItemSkins;
         private DevComponents.DotNetBar.ButtonItem btnItemOpenImg;
+        private DevComponents.DotNetBar.ButtonItem btnItemOpenDB;
+        private DevComponents.DotNetBar.RibbonBar ribbonBarSQLite;
+        private DevComponents.DotNetBar.ButtonItem btnExportSQLite;
         private DevComponents.DotNetBar.ButtonItem buttonItemSaveWithOptions;
         private DevComponents.DotNetBar.CheckBoxItem checkBoxItemRegex1;
         private DevComponents.DotNetBar.CheckBoxItem checkBoxItemRegex2;

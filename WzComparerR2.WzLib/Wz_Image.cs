@@ -28,6 +28,7 @@ namespace WzComparerR2.WzLib
         }
 
         private bool extr;
+        public bool IsExtracted => this.extr;
         private bool chec;
         private bool checEnc;
         private Stream stream;
