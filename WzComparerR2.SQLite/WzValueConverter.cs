@@ -1,5 +1,4 @@
 using System;
-using System.Drawing.Imaging;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
@@ -10,7 +9,7 @@ namespace WzComparerR2.SQLite
 {
     internal static class WzValueConverter
     {
-        internal static object Convert(object value, CancellationToken cancellationToken)
+        internal static object Convert(object value, PalettePngEncoder encoder, CancellationToken cancellationToken)
         {
             switch (value)
             {
@@ -29,7 +28,7 @@ namespace WzComparerR2.SQLite
                 case Wz_Uol link:
                     return link.Uol;
                 case Wz_Png png:
-                    return EncodePng(png, cancellationToken);
+                    return EncodePng(png, encoder, cancellationToken);
                 case Wz_Sound sound when sound.ExtractSound() is byte[] audio:
                     return audio;
                 case IMapleStoryBlob blob:
@@ -44,7 +43,7 @@ namespace WzComparerR2.SQLite
         private static string Coordinates(Wz_Vector point) =>
             FormattableString.Invariant($"[{point.X},{point.Y}]");
 
-        private static byte[] EncodePng(Wz_Png png, CancellationToken cancellationToken)
+        private static byte[] EncodePng(Wz_Png png, PalettePngEncoder encoder, CancellationToken cancellationToken)
         {
 #if NET6_0_OR_GREATER
             if (!OperatingSystem.IsWindowsVersionAtLeast(6, 1))
@@ -54,7 +53,7 @@ namespace WzComparerR2.SQLite
             if (png.ActualPages == 1)
             {
                 using var bitmap = png.ExtractPng(0);
-                bitmap.Save(output, ImageFormat.Png);
+                encoder.Save(bitmap, output, cancellationToken);
             }
             else
             {
@@ -66,7 +65,7 @@ namespace WzComparerR2.SQLite
                     cancellationToken.ThrowIfCancellationRequested();
                     buffer.SetLength(0);
                     using var bitmap = png.ExtractPng(page);
-                    bitmap.Save(buffer, ImageFormat.Png);
+                    encoder.Save(bitmap, buffer, cancellationToken);
                     string name = FormattableString.Invariant($"{page:D4}.png");
                     using var entry = archive.CreateEntry(name, CompressionLevel.NoCompression).Open();
                     buffer.WriteTo(entry);

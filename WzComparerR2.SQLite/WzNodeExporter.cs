@@ -32,6 +32,7 @@ namespace WzComparerR2.SQLite
             if (root == null) throw new ArgumentNullException(nameof(root));
             if (write == null) throw new ArgumentNullException(nameof(write));
 
+            using var encoder = new PalettePngEncoder();
             string currentPath = root.Text;
             try
             {
@@ -56,7 +57,7 @@ namespace WzComparerR2.SQLite
                         null => node.Nodes.Count == 0 ? "Null" : "Directory",
                         _ => value.GetType().Name
                     };
-                    object data = WzValueConverter.Convert(value, cancellationToken);
+                    object data = WzValueConverter.Convert(value, encoder, cancellationToken);
                     cancellationToken.ThrowIfCancellationRequested();
                     write(path, type, data);
                     cancellationToken.ThrowIfCancellationRequested();
