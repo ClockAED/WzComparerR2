@@ -91,6 +91,8 @@
             this.ribbonPanel1 = new DevComponents.DotNetBar.RibbonPanel();
             this.ribbonBarSQLite = new DevComponents.DotNetBar.RibbonBar();
             this.btnExportSQLite = new DevComponents.DotNetBar.ButtonItem();
+            this.sqliteItems = new DevComponents.DotNetBar.ItemContainer();
+            this.chkVacuumSQLite = new DevComponents.DotNetBar.CheckBoxItem();
             this.ribbonBar9 = new DevComponents.DotNetBar.RibbonBar();
             this.buttonItemPatcher = new DevComponents.DotNetBar.ButtonItem();
             this.ribbonBar4 = new DevComponents.DotNetBar.RibbonBar();
@@ -255,6 +257,7 @@
             this.panelDockContainer2 = new DevComponents.DotNetBar.PanelDockContainer();
             this.chkHashPngFileName = new DevComponents.DotNetBar.Controls.CheckBoxX();
             this.btnItemOpenImg = new DevComponents.DotNetBar.ButtonItem();
+            this.btnItemCreateDB = new DevComponents.DotNetBar.ButtonItem();
             this.btnItemOpenDB = new DevComponents.DotNetBar.ButtonItem();
             this.buttonItemSaveWithOptions = new DevComponents.DotNetBar.ButtonItem();
             this.toolStripMenuItem4 = new System.Windows.Forms.ToolStripSeparator();
@@ -1013,13 +1016,21 @@
             this.ribbonBarSQLite.ContainerControlProcessDialogKey = true;
             this.ribbonBarSQLite.Dock = System.Windows.Forms.DockStyle.Left;
             this.ribbonBarSQLite.Items.AddRange(new DevComponents.DotNetBar.BaseItem[] {
-            this.btnExportSQLite});
+            this.sqliteItems});
             this.ribbonBarSQLite.Location = new System.Drawing.Point(402, 0);
             this.ribbonBarSQLite.Name = "ribbonBarSQLite";
-            this.ribbonBarSQLite.Size = new System.Drawing.Size(110, 91);
+            this.ribbonBarSQLite.Size = new System.Drawing.Size(140, 91);
             this.ribbonBarSQLite.Style = DevComponents.DotNetBar.eDotNetBarStyle.StyleManagerControlled;
             this.ribbonBarSQLite.TabIndex = 3;
             this.ribbonBarSQLite.Text = "SQLite";
+            this.sqliteItems.Name = "sqliteItems";
+            this.sqliteItems.LayoutOrientation = DevComponents.DotNetBar.eOrientation.Vertical;
+            this.sqliteItems.SubItems.AddRange(new DevComponents.DotNetBar.BaseItem[] {
+            this.btnExportSQLite,
+            this.chkVacuumSQLite});
+            this.chkVacuumSQLite.Name = "chkVacuumSQLite";
+            this.chkVacuumSQLite.Text = "导出后整理数据库";
+            this.chkVacuumSQLite.Tooltip = "导出成功后执行 VACUUM，整理整个数据库。需要额外时间和临时磁盘空间。";
             //
             // btnExportSQLite
             //
@@ -1622,6 +1633,7 @@
             this.itemContainer3.SubItems.AddRange(new DevComponents.DotNetBar.BaseItem[] {
             this.btnItemOpenWz,
             this.btnItemOpenImg,
+            this.btnItemCreateDB,
             this.btnItemOpenDB,
             this.buttonItemClose,
             this.buttonItemCloseAll});
@@ -1643,6 +1655,12 @@
             this.btnItemOpenImg.Name = "btnItemOpenImg";
             this.btnItemOpenImg.Text = "Open Img...";
             this.btnItemOpenImg.Click += new System.EventHandler(this.btnItemOpenImg_Click);
+            //
+            // btnItemCreateDB
+            //
+            this.btnItemCreateDB.Name = "btnItemCreateDB";
+            this.btnItemCreateDB.Text = "Create DB...";
+            this.btnItemCreateDB.Click += new System.EventHandler(this.btnItemCreateDB_Click);
             //
             // btnItemOpenDB
             //
@@ -3295,7 +3313,10 @@
         private DevComponents.DotNetBar.Controls.CheckBoxX chkResolvePngLink;
         private DevComponents.DotNetBar.ComboBoxItem cmbItemSkins;
         private DevComponents.DotNetBar.ButtonItem btnItemOpenImg;
+        private DevComponents.DotNetBar.ButtonItem btnItemCreateDB;
         private DevComponents.DotNetBar.ButtonItem btnItemOpenDB;
+        private DevComponents.DotNetBar.ItemContainer sqliteItems;
+        private DevComponents.DotNetBar.CheckBoxItem chkVacuumSQLite;
         private DevComponents.DotNetBar.RibbonBar ribbonBarSQLite;
         private DevComponents.DotNetBar.ButtonItem btnExportSQLite;
         private DevComponents.DotNetBar.ButtonItem buttonItemSaveWithOptions;

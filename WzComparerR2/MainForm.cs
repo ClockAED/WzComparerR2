@@ -836,6 +836,38 @@ namespace WzComparerR2
             }
         }
 
+        private void btnItemCreateDB_Click(object sender, EventArgs e)
+        {
+            using var dlg = new SaveFileDialog
+            {
+                Title = "创建 SQLite 数据库",
+                Filter = "SQLite 数据库 (*.db)|*.db|所有文件 (*.*)|*.*",
+                DefaultExt = "db",
+                RestoreDirectory = true,
+                OverwritePrompt = false
+            };
+            while (dlg.ShowDialog(this) == DialogResult.OK)
+            {
+                if (File.Exists(dlg.FileName))
+                {
+                    MessageBoxEx.Show("文件已存在，请使用其他名称，或通过 Open DB... 打开已有数据库。", "创建 SQLite 数据库");
+                    continue;
+                }
+
+                try
+                {
+                    SQLite.SQLiteDatabase.Create(dlg.FileName);
+                    sqlitePath = dlg.FileName;
+                    labelItemStatus.Text = $"已创建并打开 SQLite 数据库：{sqlitePath}";
+                }
+                catch (Exception ex)
+                {
+                    MessageBoxEx.Show(ex.Message, "创建 SQLite 数据库失败");
+                }
+                break;
+            }
+        }
+
         private void btnItemOpenDB_Click(object sender, EventArgs e)
         {
             using (var dlg = new OpenFileDialog
@@ -880,6 +912,8 @@ namespace WzComparerR2
             }
 
             Task<string> export = null;
+            bool vacuum = chkVacuumSQLite.Checked;
+            string vacuumError = null;
             bool dialogOpen = true;
             btnExportSQLite.Enabled = false;
             try
@@ -902,18 +936,34 @@ namespace WzComparerR2
                 labelItemStatus.Text = $"正在导出 {root.Text} 到 {path}...";
                 ProgressDialog.Show(this, "正在导出...", "导出到SQLite", true, true, (context, token) =>
                 {
-                    IProgress<long> progress = new Progress<long>(count =>
+                    IProgress<string> progress = new Progress<string>(message =>
                     {
                         if (dialogOpen)
                         {
-                            context.Message = $"已处理 {count:N0} 个节点";
+                            context.Message = message;
                         }
                     });
                     export = Task.Run(() =>
                     {
                         var timer = Stopwatch.StartNew();
-                        var result = SQLite.SQLiteDatabase.Export(path, root, token, progress.Report);
+                        var result = SQLite.SQLiteDatabase.Export(path, root, token,
+                            count => progress.Report($"已处理 {count:N0} 个节点"));
                         string summary = $"SQLite 导出完成：写入 {result.Written:N0}，跳过 {result.Skipped:N0}，耗时 {timer.Elapsed.TotalSeconds:F2} 秒。";
+                        if (vacuum && !token.IsCancellationRequested)
+                        {
+                            progress.Report("导出已提交，正在整理数据库（VACUUM），请等待整理完成。");
+                            timer.Restart();
+                            try
+                            {
+                                SQLite.SQLiteDatabase.Vacuum(path);
+                                summary += $"整理完成，耗时 {timer.Elapsed.TotalSeconds:F2} 秒。";
+                            }
+                            catch (Exception ex)
+                            {
+                                vacuumError = ex.Message;
+                                summary += "数据库整理失败。";
+                            }
+                        }
                         return result.LogPath == null ? summary : summary + $"重复记录日志：{result.LogPath}";
                     }, token);
                     return export;
@@ -923,12 +973,16 @@ namespace WzComparerR2
                 // Closing the dialog requests cancellation before the worker releases the WZ tree.
                 if (!export.IsCompleted)
                 {
-                    labelItemStatus.Text = "正在取消 SQLite 导出...";
+                    labelItemStatus.Text = "正在等待 SQLite 操作结束...";
                     Enabled = false;
                 }
                 string message = await export;
                 sqlitePath = path;
                 labelItemStatus.Text = $"{message} 数据库：{path}";
+                if (vacuumError != null)
+                {
+                    MessageBoxEx.Show($"导出数据已保存，但数据库整理失败：\r\n{vacuumError}", "SQLite 整理失败");
+                }
             }
             catch (OperationCanceledException)
             {

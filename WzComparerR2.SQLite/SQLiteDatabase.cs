@@ -27,6 +27,41 @@ namespace WzComparerR2.SQLite
             }.ToString());
         }
 
+        public static void Create(string path)
+        {
+            path = Path.GetFullPath(path);
+            string tempPath = Path.Combine(Path.GetDirectoryName(path), Path.GetRandomFileName());
+            File.Open(tempPath, FileMode.CreateNew, FileAccess.Write).Dispose();
+            try
+            {
+                using (var connection = CreateConnection(tempPath))
+                {
+                    connection.Open();
+                    using var transaction = connection.BeginTransaction();
+                    using var command = connection.CreateCommand();
+                    command.Transaction = transaction;
+                    SQLiteNodeTypes.EnsureTable(command);
+                    transaction.Commit();
+                }
+                // Only publish a complete database, and never replace an existing file.
+                File.Move(tempPath, path);
+            }
+            catch
+            {
+                File.Delete(tempPath);
+                throw;
+            }
+        }
+
+        public static void Vacuum(string path)
+        {
+            using var connection = CreateConnection(path);
+            connection.Open();
+            using var command = connection.CreateCommand();
+            command.CommandText = "VACUUM";
+            command.ExecuteNonQuery();
+        }
+
         public static void Validate(string path)
         {
             using var connection = CreateConnection(path);
