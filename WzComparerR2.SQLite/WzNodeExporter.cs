@@ -50,7 +50,12 @@ namespace WzComparerR2.SQLite
                 object value = node.Value;
                 if (path != null)
                 {
-                    string type = value?.GetType().Name ?? (node.Nodes.Count == 0 ? "Null" : "Directory");
+                    string type = value switch
+                    {
+                        Wz_Png png when png.ActualPages > 1 => "Wz_PngMulti",
+                        null => node.Nodes.Count == 0 ? "Null" : "Directory",
+                        _ => value.GetType().Name
+                    };
                     object data = WzValueConverter.Convert(value, cancellationToken);
                     cancellationToken.ThrowIfCancellationRequested();
                     write(path, type, data);

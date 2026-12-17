@@ -872,13 +872,6 @@ namespace WzComparerR2
                 return;
             }
 
-            string path = sqlitePath;
-            if (path == null)
-            {
-                MessageBoxEx.Show("请先通过 File → Open DB... 打开数据库。", "导出到SQLite");
-                return;
-            }
-
             Wz_Node root = advTree1.SelectedNode.AsWzNode();
             if (root == null)
             {
@@ -891,7 +884,22 @@ namespace WzComparerR2
             btnExportSQLite.Enabled = false;
             try
             {
-                labelItemStatus.Text = $"正在导出 {root.Text} 到 SQLite...";
+                string path = sqlitePath;
+                if (path == null)
+                {
+                    string name = string.Join("_", root.Text.Split(Path.GetInvalidFileNameChars()));
+                    path = Path.Combine(Environment.CurrentDirectory, name + ".db");
+                    if (File.Exists(path))
+                    {
+                        MessageBoxEx.Show($"文件已存在：{path}\r\n如需导出到该数据库，请通过 File → Open DB... 打开它。", "导出到SQLite");
+                        return;
+                    }
+
+                    // SQLite initializes the empty file when it creates the first table.
+                    File.Open(path, FileMode.CreateNew, FileAccess.Write).Dispose();
+                }
+
+                labelItemStatus.Text = $"正在导出 {root.Text} 到 {path}...";
                 ProgressDialog.Show(this, "正在导出...", "导出到SQLite", true, true, (context, token) =>
                 {
                     IProgress<long> progress = new Progress<long>(count =>
@@ -918,7 +926,9 @@ namespace WzComparerR2
                     labelItemStatus.Text = "正在取消 SQLite 导出...";
                     Enabled = false;
                 }
-                labelItemStatus.Text = await export;
+                string message = await export;
+                sqlitePath = path;
+                labelItemStatus.Text = $"{message} 数据库：{path}";
             }
             catch (OperationCanceledException)
             {

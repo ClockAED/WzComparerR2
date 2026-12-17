@@ -42,7 +42,8 @@ namespace WzComparerR2.SQLite
         {
             cancellationToken.ThrowIfCancellationRequested();
             string name = WzNodeExporter.GetTableName(root);
-            if (string.IsNullOrEmpty(name) || name.IndexOf('\0') >= 0 || name.StartsWith("sqlite_", StringComparison.OrdinalIgnoreCase))
+            if (string.IsNullOrEmpty(name) || name.IndexOf('\0') >= 0 || name.StartsWith("sqlite_", StringComparison.OrdinalIgnoreCase)
+                || name.Equals(SQLiteNodeTypes.TableName, StringComparison.OrdinalIgnoreCase))
                 throw new ArgumentException($"节点名称不能用作 SQLite 表名：{name}");
 
             string table = "\"" + name.Replace("\"", "\"\"") + "\"";
@@ -51,10 +52,14 @@ namespace WzComparerR2.SQLite
             using var transaction = connection.BeginTransaction();
             using var command = connection.CreateCommand();
             command.Transaction = transaction;
+            // Keep more B-tree pages in memory during out-of-order path inserts (64 MiB).
+            command.CommandText = "PRAGMA cache_size = -65536";
+            command.ExecuteNonQuery();
+            SQLiteNodeTypes.EnsureTable(command);
             EnsureTable(command, table);
             command.CommandText = $"INSERT INTO {table} (id, type, value) VALUES ($id, $type, $value) ON CONFLICT(id) DO NOTHING";
             var id = command.Parameters.Add("$id", SqliteType.Text);
-            var type = command.Parameters.Add("$type", SqliteType.Text);
+            var type = command.Parameters.Add("$type", SqliteType.Integer);
             var value = command.Parameters.AddWithValue("$value", DBNull.Value);
             command.Prepare();
 
@@ -66,7 +71,7 @@ namespace WzComparerR2.SQLite
                 WzNodeExporter.Traverse(root, (nodePath, nodeType, data) =>
                 {
                     id.Value = nodePath;
-                    type.Value = nodeType;
+                    type.Value = SQLiteNodeTypes.GetCode(nodeType);
                     value.Value = data;
                     if (command.ExecuteNonQuery() == 0)
                     {
@@ -104,8 +109,9 @@ namespace WzComparerR2.SQLite
 
         private static void EnsureTable(SqliteCommand command, string table)
         {
+            // Store each path only once, without a separate rowid-to-path index.
             // BLOB affinity preserves numbers, text and bytes without coercion.
-            command.CommandText = $"CREATE TABLE IF NOT EXISTS {table} (id TEXT PRIMARY KEY, type TEXT NOT NULL, value BLOB)";
+            command.CommandText = $"CREATE TABLE IF NOT EXISTS {table} (id TEXT PRIMARY KEY, type INTEGER NOT NULL, value BLOB) WITHOUT ROWID";
             command.ExecuteNonQuery();
             command.CommandText = $"PRAGMA table_xinfo({table})";
             using var reader = command.ExecuteReader();
@@ -115,8 +121,8 @@ namespace WzComparerR2.SQLite
                 && reader.GetInt32(6) == 0;
 
             // Preparing the targeted ON CONFLICT clause also checks for a unique id key.
-            if (!Column("id", "TEXT") || !Column("type", "TEXT") || !Column("value", "BLOB") || reader.Read())
-                throw new InvalidDataException($"已有表 {table} 的结构不兼容，需要 id TEXT PRIMARY KEY、type TEXT、value BLOB。");
+            if (!Column("id", "TEXT") || !Column("type", "INTEGER") || !Column("value", "BLOB") || reader.Read())
+                throw new InvalidDataException($"已有表 {table} 的结构不兼容，需要 id TEXT PRIMARY KEY、type INTEGER、value BLOB。");
         }
     }
 }
