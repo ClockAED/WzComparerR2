@@ -14,6 +14,7 @@ namespace WzComparerR2.SQLite
     // One instance per traversal. No shared mutable state between exports.
     internal sealed class PalettePngEncoder : IDisposable
     {
+        private const int SkipPalettePixelThreshold = 100;
         private static readonly byte[] Signature = { 137, 80, 78, 71, 13, 10, 26, 10 };
         private readonly Dictionary<int, byte> colors = new Dictionary<int, byte>(256);
         private readonly byte[] palette = new byte[256 * 3];
@@ -45,7 +46,7 @@ namespace WzComparerR2.SQLite
             var data = bitmap.LockBits(new Rectangle(0, 0, width, height), ImageLockMode.ReadOnly, bitmap.PixelFormat);
             try
             {
-                depth = BuildPalette(data, token);
+                depth = (long)width * height <= SkipPalettePixelThreshold ? 0 : BuildPalette(data, token);
                 Compress(data, depth, token);
             }
             finally

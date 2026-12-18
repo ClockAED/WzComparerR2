@@ -57,7 +57,9 @@ namespace WzComparerR2.SQLite
                         null => node.Nodes.Count == 0 ? "Null" : "Directory",
                         _ => value.GetType().Name
                     };
-                    object data = WzValueConverter.Convert(value, encoder, cancellationToken);
+                    object data = node.Text == "_outlink" && value is string link
+                        ? link.Replace(".img", string.Empty)
+                        : WzValueConverter.Convert(value, encoder, cancellationToken);
                     cancellationToken.ThrowIfCancellationRequested();
                     write(path, type, data);
                     cancellationToken.ThrowIfCancellationRequested();
