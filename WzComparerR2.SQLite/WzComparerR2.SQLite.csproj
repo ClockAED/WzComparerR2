@@ -13,4 +13,7 @@
     <Reference Include="System.Drawing" />
     <Reference Include="System.IO.Compression" />
   </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="MojibakeRepairModel.txt.gz" LogicalName="WzComparerR2.SQLite.MojibakeRepairModel.txt.gz" />
+  </ItemGroup>
 </Project>

@@ -18,8 +18,10 @@ namespace WzComparerR2.SQLite
                 case Wz_Directory:
                 case Wz_Image:
                     return DBNull.Value;
+                case string text:
+                    return MojibakeRepair.Repair(text);
                 case bool or byte or sbyte or short or ushort or int or uint or long or ulong
-                    or float or double or decimal or string or byte[]:
+                    or float or double or decimal or byte[]:
                     return value;
                 case Wz_Vector vector:
                     return Coordinates(vector);
