@@ -913,6 +913,7 @@ namespace WzComparerR2
 
             Task<string> export = null;
             bool vacuum = chkVacuumSQLite.Checked;
+            bool exportCanvas = chkExportCanvasSQLite.Checked;
             string vacuumError = null;
             bool dialogOpen = true;
             btnExportSQLite.Enabled = false;
@@ -947,7 +948,7 @@ namespace WzComparerR2
                     {
                         var timer = Stopwatch.StartNew();
                         var result = SQLite.SQLiteDatabase.Export(path, root, token,
-                            count => progress.Report($"已处理 {count:N0} 个节点"));
+                            count => progress.Report($"已处理 {count:N0} 个节点"), exportCanvas);
                         string summary = $"SQLite 导出完成：写入 {result.Written:N0}，跳过 {result.Skipped:N0}，耗时 {timer.Elapsed.TotalSeconds:F2} 秒。";
                         if (vacuum && !token.IsCancellationRequested)
                         {

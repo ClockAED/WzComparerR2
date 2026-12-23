@@ -8,6 +8,11 @@ namespace WzComparerR2.SQLite
     internal static class WzNodeExporter
     {
         private const string CanvasName = "_Canvas";
+        private const string CharacterName = "Character";
+        private const string ItemName = "Item";
+        private const string MapName = "Map";
+        private const string BodyTableName = "Body";
+        private const string HeadTableName = "Head";
 
         internal static string GetTableName(Wz_Node root)
         {
@@ -15,6 +20,20 @@ namespace WzComparerR2.SQLite
             return root.Text == CanvasName && root.ParentNode != null
                 ? GetName(root.ParentNode) + CanvasName
                 : GetName(root);
+        }
+
+        internal static bool IsSplitRoot(Wz_Node root)
+        {
+            if (root == null) throw new ArgumentNullException(nameof(root));
+            string name = GetName(root);
+            return string.Equals(name, CharacterName, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(name, ItemName, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(name, MapName, StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static bool IsCharacterRoot(Wz_Node root)
+        {
+            return string.Equals(GetName(root), CharacterName, StringComparison.OrdinalIgnoreCase);
         }
 
         private static string GetName(Wz_Node node)
@@ -29,22 +48,30 @@ namespace WzComparerR2.SQLite
 
         internal static void Traverse(Wz_Node root, Action<string, string, object> write, CancellationToken cancellationToken)
         {
+            Traverse(root, (tableName, path, type, data) => write(path, type, data), cancellationToken, false);
+        }
+
+        internal static void Traverse(Wz_Node root, Action<string, string, string, object> write, CancellationToken cancellationToken,
+            bool exportCanvas, Action<string> ensureTable = null)
+        {
             if (root == null) throw new ArgumentNullException(nameof(root));
             if (write == null) throw new ArgumentNullException(nameof(write));
 
             using var encoder = new PalettePngEncoder();
             string currentPath = root.Text;
+            bool splitRoot = IsSplitRoot(root);
+            bool characterRoot = IsCharacterRoot(root);
             try
             {
                 // The selection names the table, but still needs extraction if it is an IMG.
-                Visit(root, null);
+                Visit(root, null, GetTableName(root), splitRoot);
             }
             catch (Exception ex) when (!(ex is OperationCanceledException))
             {
                 throw new InvalidDataException($"Failed to export WZ node '{currentPath}': {ex.Message}", ex);
             }
 
-            void Visit(Wz_Node node, string path)
+            void Visit(Wz_Node node, string path, string tableName, bool splitChildren = false)
             {
                 currentPath = path ?? root.Text;
                 cancellationToken.ThrowIfCancellationRequested();
@@ -61,13 +88,13 @@ namespace WzComparerR2.SQLite
                         ? link.Replace(".img", string.Empty)
                         : WzValueConverter.Convert(value, encoder, cancellationToken);
                     cancellationToken.ThrowIfCancellationRequested();
-                    write(path, type, data);
+                    write(tableName, path, type, data);
                     cancellationToken.ThrowIfCancellationRequested();
                 }
 
                 if (value is not Wz_Image image)
                 {
-                    VisitChildren(node, path);
+                    VisitChildren(node, path, tableName, splitChildren);
                     return;
                 }
 
@@ -78,7 +105,7 @@ namespace WzComparerR2.SQLite
                         throw new InvalidDataException(error?.Message ?? "Image extraction failed.", error);
 
                     cancellationToken.ThrowIfCancellationRequested();
-                    VisitChildren(image.Node, path);
+                    VisitChildren(image.Node, path, tableName, splitChildren);
                 }
                 finally
                 {
@@ -86,13 +113,46 @@ namespace WzComparerR2.SQLite
                 }
             }
 
-            void VisitChildren(Wz_Node parent, string path)
+            void VisitChildren(Wz_Node parent, string path, string tableName, bool splitChildren)
             {
                 string prefix = path == null ? string.Empty : path + "/";
                 foreach (Wz_Node child in parent.Nodes)
                 {
-                    if (child.Text == CanvasName) continue;
-                    Visit(child, prefix + GetName(child));
+                    if (child.Text == CanvasName)
+                    {
+                        if (exportCanvas)
+                        {
+                            // Export the _Canvas subtree to its own table, with paths relative to _Canvas.
+                            Visit(child, null, GetTableName(child));
+                            currentPath = path ?? root.Text;
+                        }
+                        continue;
+                    }
+
+                    if (splitChildren)
+                    {
+                        string childName = GetName(child);
+                        if (characterRoot && childName.StartsWith("0000", StringComparison.Ordinal))
+                        {
+                            ensureTable?.Invoke(BodyTableName);
+                            Visit(child, prefix + childName, BodyTableName);
+                        }
+                        else if (characterRoot && childName.StartsWith("0001", StringComparison.Ordinal))
+                        {
+                            ensureTable?.Invoke(HeadTableName);
+                            Visit(child, prefix + childName, HeadTableName);
+                        }
+                        else
+                        {
+                            ensureTable?.Invoke(childName);
+                            // Match exporting this child directly: paths are relative to the child.
+                            Visit(child, null, childName);
+                        }
+                        currentPath = path ?? root.Text;
+                        continue;
+                    }
+
+                    Visit(child, prefix + GetName(child), tableName);
                     currentPath = path ?? root.Text;
                 }
             }

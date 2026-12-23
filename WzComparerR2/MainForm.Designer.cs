@@ -92,6 +92,7 @@
             this.ribbonBarSQLite = new DevComponents.DotNetBar.RibbonBar();
             this.btnExportSQLite = new DevComponents.DotNetBar.ButtonItem();
             this.sqliteItems = new DevComponents.DotNetBar.ItemContainer();
+            this.chkExportCanvasSQLite = new DevComponents.DotNetBar.CheckBoxItem();
             this.chkVacuumSQLite = new DevComponents.DotNetBar.CheckBoxItem();
             this.ribbonBar9 = new DevComponents.DotNetBar.RibbonBar();
             this.buttonItemPatcher = new DevComponents.DotNetBar.ButtonItem();
@@ -1027,7 +1028,12 @@
             this.sqliteItems.LayoutOrientation = DevComponents.DotNetBar.eOrientation.Vertical;
             this.sqliteItems.SubItems.AddRange(new DevComponents.DotNetBar.BaseItem[] {
             this.btnExportSQLite,
+            this.chkExportCanvasSQLite,
             this.chkVacuumSQLite});
+            this.chkExportCanvasSQLite.Checked = false;
+            this.chkExportCanvasSQLite.Name = "chkExportCanvasSQLite";
+            this.chkExportCanvasSQLite.Text = "导出_Canvas";
+            this.chkExportCanvasSQLite.Tooltip = "导出时同时导出 _Canvas，将其下的数据写入以父节点名加 _Canvas 命名的独立表。";
             this.chkVacuumSQLite.Name = "chkVacuumSQLite";
             this.chkVacuumSQLite.Text = "导出后整理数据库";
             this.chkVacuumSQLite.Tooltip = "导出成功后执行 VACUUM，整理整个数据库。需要额外时间和临时磁盘空间。";
@@ -3316,6 +3322,7 @@
         private DevComponents.DotNetBar.ButtonItem btnItemCreateDB;
         private DevComponents.DotNetBar.ButtonItem btnItemOpenDB;
         private DevComponents.DotNetBar.ItemContainer sqliteItems;
+        private DevComponents.DotNetBar.CheckBoxItem chkExportCanvasSQLite;
         private DevComponents.DotNetBar.CheckBoxItem chkVacuumSQLite;
         private DevComponents.DotNetBar.RibbonBar ribbonBarSQLite;
         private DevComponents.DotNetBar.ButtonItem btnExportSQLite;

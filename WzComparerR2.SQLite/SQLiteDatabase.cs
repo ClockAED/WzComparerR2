@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Threading;
@@ -73,15 +74,13 @@ namespace WzComparerR2.SQLite
         }
 
         public static ExportResult Export(string path, Wz_Node root, CancellationToken cancellationToken = default,
-            Action<long> progress = null)
+            Action<long> progress = null, bool exportCanvas = false)
         {
             cancellationToken.ThrowIfCancellationRequested();
             string name = WzNodeExporter.GetTableName(root);
-            if (string.IsNullOrEmpty(name) || name.IndexOf('\0') >= 0 || name.StartsWith("sqlite_", StringComparison.OrdinalIgnoreCase)
-                || name.Equals(SQLiteNodeTypes.TableName, StringComparison.OrdinalIgnoreCase))
-                throw new ArgumentException($"节点名称不能用作 SQLite 表名：{name}");
+            ValidateTableName(name);
+            bool splitRoot = WzNodeExporter.IsSplitRoot(root);
 
-            string table = "\"" + name.Replace("\"", "\"\"") + "\"";
             using var connection = CreateConnection(path);
             connection.Open();
             using var transaction = connection.BeginTransaction();
@@ -91,24 +90,36 @@ namespace WzComparerR2.SQLite
             command.CommandText = "PRAGMA cache_size = -65536";
             command.ExecuteNonQuery();
             SQLiteNodeTypes.EnsureTable(command);
-            EnsureTable(command, table);
-            command.CommandText = $"INSERT INTO {table} (id, type, value) VALUES ($id, $type, $value) ON CONFLICT(id) DO NOTHING";
-            var id = command.Parameters.Add("$id", SqliteType.Text);
-            var type = command.Parameters.Add("$type", SqliteType.Integer);
-            var value = command.Parameters.AddWithValue("$value", DBNull.Value);
-            command.Prepare();
 
+            var writers = new Dictionary<string, TableWriter>(StringComparer.Ordinal);
             var result = new ExportResult();
             var timer = Stopwatch.StartNew();
             StreamWriter log = null;
+
+            TableWriter GetWriter(string tableName)
+            {
+                if (!writers.TryGetValue(tableName, out TableWriter writer))
+                {
+                    ValidateTableName(tableName);
+                    writer = new TableWriter(connection, transaction, tableName);
+                    writers.Add(tableName, writer);
+                }
+                return writer;
+            }
+
             try
             {
-                WzNodeExporter.Traverse(root, (nodePath, nodeType, data) =>
+                if (!splitRoot)
                 {
-                    id.Value = nodePath;
-                    type.Value = SQLiteNodeTypes.GetCode(nodeType);
-                    value.Value = data;
-                    if (command.ExecuteNonQuery() == 0)
+                    writers.Add(name, new TableWriter(connection, transaction, name));
+                }
+                WzNodeExporter.Traverse(root, (tableName, nodePath, nodeType, data) =>
+                {
+                    TableWriter writer = GetWriter(tableName);
+                    writer.Id.Value = nodePath;
+                    writer.Type.Value = SQLiteNodeTypes.GetCode(nodeType);
+                    writer.Value.Value = data;
+                    if (writer.Execute() == 0)
                     {
                         if (log == null)
                         {
@@ -118,7 +129,8 @@ namespace WzComparerR2.SQLite
                             log = new StreamWriter(result.LogPath);
                             log.WriteLine($"SQLite: {path}\t表: {name}");
                         }
-                        log.WriteLine($"{DateTime.Now:O}\t跳过重复 id: {nodePath}");
+                        string tablePrefix = tableName == name ? string.Empty : $"[{tableName}] ";
+                        log.WriteLine($"{DateTime.Now:O}\t跳过重复 id: {tablePrefix}{nodePath}");
                         result.Skipped++;
                     }
                     else
@@ -130,16 +142,67 @@ namespace WzComparerR2.SQLite
                         progress?.Invoke(result.Written + result.Skipped);
                         timer.Restart();
                     }
-                }, cancellationToken);
+                }, cancellationToken, exportCanvas, ensureTable => GetWriter(ensureTable));
             }
             finally
             {
+                foreach (TableWriter writer in writers.Values)
+                {
+                    writer.Dispose();
+                }
                 log?.Dispose();
             }
             progress?.Invoke(result.Written + result.Skipped);
             cancellationToken.ThrowIfCancellationRequested();
             transaction.Commit();
             return result;
+        }
+
+        private static void ValidateTableName(string name)
+        {
+            if (string.IsNullOrEmpty(name) || name.IndexOf('\0') >= 0 || name.StartsWith("sqlite_", StringComparison.OrdinalIgnoreCase)
+                || name.Equals(SQLiteNodeTypes.TableName, StringComparison.OrdinalIgnoreCase))
+                throw new ArgumentException($"节点名称不能用作 SQLite 表名：{name}");
+        }
+
+        private static string QuoteIdentifier(string name) => "\"" + name.Replace("\"", "\"\"") + "\"";
+
+        private sealed class TableWriter : IDisposable
+        {
+            private readonly SqliteCommand command;
+
+            public TableWriter(SqliteConnection connection, SqliteTransaction transaction, string tableName)
+            {
+                string table = QuoteIdentifier(tableName);
+                using (var ensure = connection.CreateCommand())
+                {
+                    ensure.Transaction = transaction;
+                    EnsureTable(ensure, table);
+                }
+                command = connection.CreateCommand();
+                try
+                {
+                    command.Transaction = transaction;
+                    command.CommandText = $"INSERT INTO {table} (id, type, value) VALUES ($id, $type, $value) ON CONFLICT(id) DO NOTHING";
+                    Id = command.Parameters.Add("$id", SqliteType.Text);
+                    Type = command.Parameters.Add("$type", SqliteType.Integer);
+                    Value = command.Parameters.AddWithValue("$value", DBNull.Value);
+                    command.Prepare();
+                }
+                catch
+                {
+                    command.Dispose();
+                    throw;
+                }
+            }
+
+            public SqliteParameter Id { get; }
+            public SqliteParameter Type { get; }
+            public SqliteParameter Value { get; }
+
+            public int Execute() => command.ExecuteNonQuery();
+
+            public void Dispose() => command.Dispose();
         }
 
         private static void EnsureTable(SqliteCommand command, string table)
