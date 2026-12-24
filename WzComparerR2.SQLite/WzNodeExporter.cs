@@ -9,9 +9,12 @@ namespace WzComparerR2.SQLite
     {
         private const string CanvasName = "_Canvas";
         private const string CharacterName = "Character";
+        private const string EffectName = "Effect";
         private const string ItemName = "Item";
         private const string MapName = "Map";
         private const string SoundName = "Sound";
+        private const string StringName = "String";
+        private const string UIName = "UI";
         private const string BodyTableName = "Body";
         private const string HeadTableName = "Head";
 
@@ -30,7 +33,10 @@ namespace WzComparerR2.SQLite
             return string.Equals(name, CharacterName, StringComparison.OrdinalIgnoreCase)
                 || string.Equals(name, ItemName, StringComparison.OrdinalIgnoreCase)
                 || string.Equals(name, MapName, StringComparison.OrdinalIgnoreCase)
-                || string.Equals(name, SoundName, StringComparison.OrdinalIgnoreCase);
+                || string.Equals(name, SoundName, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(name, StringName, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(name, UIName, StringComparison.OrdinalIgnoreCase)
+                || string.Equals(name, EffectName, StringComparison.OrdinalIgnoreCase);
         }
 
         private static bool IsCharacterRoot(Wz_Node root)
